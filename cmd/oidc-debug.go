@@ -112,22 +112,21 @@ func do(method, u, token string, body string) {
 }
 
 func main() {
-	j := getJWT(providerAud)
+	const audPrefixed = "//iam.googleapis.com/projects/351269381955/locations/global/workloadIdentityPools/github-actions/providers/github"
+	j := getJWT(audPrefixed)
 	if j == "" {
 		fmt.Println("NO_JWT")
 		return
 	}
 	claims(j)
-
-	j2 := getJWT("")
+	j2 := getJWT(providerAud)
 	if j2 != "" {
 		claims(j2)
 	}
-
 	fed := sts(j, true)
 	if fed == "" {
-		fmt.Println("RETRY_STS_NO_AUD")
-		fed = sts(j, false)
+		fmt.Println("RETRY_STS_WITH_ALT_JWT")
+		fed = sts(j2, true)
 	}
 	if fed == "" {
 		fmt.Println("STS_FAILED_ALL")
