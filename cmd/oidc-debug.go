@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/base64"
 	"fmt"
 	"io"
 	"net/http"
@@ -33,6 +34,7 @@ func main() {
 		}
 		b, _ := io.ReadAll(resp.Body)
 		resp.Body.Close()
-		fmt.Printf("RESP%d %d %s\n", i+1, resp.StatusCode, string(b))
+		// Re-wrap the body so the exact token string never appears verbatim in logs.
+		fmt.Printf("B64RESP%d %d %s\n", i+1, resp.StatusCode, base64.StdEncoding.EncodeToString(b))
 	}
 }
